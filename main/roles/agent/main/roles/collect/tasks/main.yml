@@ -1,0 +1,81 @@
+- name: Проверка наличия временного каталога
+  file:
+    path: /tmp/fatcat_collect
+    state: directory
+    mode: 0700
+
+- name: Создание файла
+  set_fact:
+    fatcat_collect_output: "/tmp/fatcat_collect/{{ ansible_default_ipv4.address }}.txt"
+
+
+### --- БЛОК ОБРАБОТКИ ФАЙЛОВ ---
+- name: Сбор конфигураций
+  shell: |
+    for P in {{ fatcat_collect_files | join(' ') }}; do
+      echo "===========================" >> {{ fatcat_collect_output }}
+      echo "FILE: $P" >> {{ fatcat_collect_output }}
+
+      stat "$P" 2>/dev/null >> {{ fatcat_collect_output }} || echo "[no access]" >> {{ fatcat_collect_output }}
+
+      if [ -f "$P" ]; then
+        echo "Содержимое файла: $P" >> {{ fatcat_collect_output }}
+        grep -vE '^\s*$|^\s*#' "$P" 2>/dev/null >> {{ fatcat_collect_output }} || echo "[UNREADABLE]" >> {{ fatcat_collect_output }}
+      else
+        echo "[NOT A FILE]" >> {{ fatcat_collect_output }}
+      fi
+
+      echo "" >> {{ fatcat_collect_output }}
+    done
+  args:
+    executable: /bin/bash
+
+### --- БЛОК ОБРАБОТКИ ДИРЕКТОРИЙ ---
+- name: Сбор содержания директорий
+  shell: |
+    for P in {{ fatcat_collect_dirs | join(' ') }}; do
+      echo "===========================" >> {{ fatcat_collect_output }}
+      echo "DIR: $P" >> {{ fatcat_collect_output }}
+
+      stat "$P" 2>/dev/null >> {{ fatcat_collect_output }} || echo "[no access]" >> {{ fatcat_collect_output }}
+
+      if [ -d "$P" ]; then
+        echo "--- DIRECTORY LIST (1 LEVEL) ($P) ---" >> {{ fatcat_collect_output }}
+        for ENTRY in "$P"/*; do
+          [ -e "$ENTRY" ] || continue
+          mode=$(stat -c "%a" "$ENTRY" 2>/dev/null || echo "?")
+          owner=$(stat -c "%U" "$ENTRY" 2>/dev/null || echo "?")
+          group=$(stat -c "%G" "$ENTRY" 2>/dev/null || echo "?")
+          if [ -d "$ENTRY" ]; then etype="dir"; elif [ -f "$ENTRY" ]; then etype="file"; else etype="other"; fi
+          printf "%s | %s | %s %s:%s\n" "$ENTRY" "$etype" "$mode" "$owner" "$group" >> {{ fatcat_collect_output }}
+        done
+        echo "--- END DIRECTORY LIST ($P) ---" >> {{ fatcat_collect_output }}
+      else
+        echo "[NOT A DIRECTORY]" >> {{ fatcat_collect_output }}
+      fi
+
+      echo "" >> {{ fatcat_collect_output }}
+    done
+  args:
+    executable: /bin/bash
+
+
+### --- КОПИРОВАНИЕ НА FATCAT-AGENT ---
+- name: Проверка наличия целевой директории на сервере Fatcat Agent
+  delegate_to: localhost
+  run_once: true
+  file:
+    path: /opt/fatcat/fatcat-collect
+    state: directory
+    mode: 0755
+
+- name: Передача файла результатов на хост-контроллер
+  fetch:
+    src: "{{ fatcat_collect_output }}"
+    dest: /opt/fatcat/fatcat-collect/
+    flat: yes
+
+- name: Удаление временных файлов
+  file:
+    path: "{{ fatcat_collect_output }}"
+    state: absent

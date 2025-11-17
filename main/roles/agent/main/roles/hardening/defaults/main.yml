@@ -1,0 +1,42 @@
+---
+config_files:
+  - when: radhat_famaly == "false"
+    target: /etc/pam.d/common-auth
+    new: pam.d/common-auth
+  - when: radhat_famaly == "false"
+    target: /etc/pam.d/common-password
+    new: pam.d/common-password
+  - when: radhat_famaly == "false"
+    target: /etc/pam.d/common-account
+    new: pam.d/common-account
+  - when: radhat_famaly == "false"
+    target: /etc/pam.d/su
+    new: pam.d/su
+  - when: radhat_famaly == "false"
+    target: /etc/login.defs
+    new: login.defs
+  - when: radhat_famaly == "false"
+    target: /etc/logrotate.conf
+    new: logrotate.conf
+
+  - when: radhat_famaly == "true"
+    target: /etc/authselect/password-auth
+    new: pam.d/password-auth
+  - when: radhat_famaly == "true"
+    target: /etc/authselect/system-auth
+    new: pam.d/system-auth
+  - when: radhat_famaly == "true"
+    target: /etc/pam.d/su
+    new: pam.d/su
+  - when: radhat_famaly == "true"
+    target: /etc/login.defs
+    new: login.defs
+  - when: radhat_famaly == "true"
+    target: /etc/logrotate.conf
+    new: logrotate.conf
+  - when: radhat_famaly == "true"
+    target: /etc/security/pwquality.conf
+    new: pwquality.conf
+  - when: radhat_famaly == "true"
+    target: /etc/sysctl.conf
+    new: sysctl.conf
